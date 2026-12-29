@@ -1,15 +1,40 @@
-# EverKit
+<p align="center"><img src="docs/images/icon.png" width="128" alt="EverKit icon"></p>
+<h1 align="center">EverKit</h1>
+<p align="center">Your projects, notes, tools and know-how in one Android app that works offline.</p>
 
-**Beta testers: start with [BETA-TESTING.md](BETA-TESTING.md).** The app is on the Releases page.
+EverKit keeps track of what you are making, fixing and looking after. Everything you add is saved as ordinary files in one folder on your phone, so you can copy it, back it up and move it to a new phone. There is no account and no advertising, and it only goes online when you start something that needs to.
 
-A native Android app that keeps everything you make in one folder you own. Kotlin and Jetpack Compose.
+**This is a beta.** Get the app from [Releases](https://github.com/Gillyx749/EverKit/releases), and read [BETA-TESTING.md](BETA-TESTING.md) first. It needs Android 10 or later on a 64-bit ARM phone.
+
+| Home | Add something new | Tools | Pick a tool for a file |
+|---|---|---|---|
+| <img src="docs/images/home.png" width="200" alt="Home page with projects and to-dos"> | <img src="docs/images/add.png" width="200" alt="Choices such as note, photo and measurement"> | <img src="docs/images/tools.png" width="200" alt="Tools in categories"> | <img src="docs/images/file.png" width="200" alt="PDF tools that suit a file"> |
+
+| Knowledge | Budget | Graphs | Sleep |
+|---|---|---|---|
+| <img src="docs/images/knowledge.png" width="200" alt="Built-in articles by subject"> | <img src="docs/images/budget.png" width="200" alt="Budget with sample data"> | <img src="docs/images/graph.png" width="200" alt="Graph of a parabola"> | <img src="docs/images/sleep.png" width="200" alt="Sleep sounds and alarm"> |
+
+*The screenshots use made-up sample data.*
+
+## What it does
+
+- **Projects and information:** projects with costs and a log, notes, to-dos with reminders, equipment, home inventory, a journal and habits. Link things together and search everything at once.
+- **Quick capture:** one button adds a note, photo, measurement, recording or scanned code, then asks where it belongs.
+- **File tools:** merge, split and convert PDFs, pictures, sound and video, read text from pictures, encrypt files and download videos.
+- **Everyday and workshop tools:** calculators, unit converter, timers, codes, graphs, electronics, networking and text tools.
+- **Knowledge:** short articles with their sources, some with calculators, and step-by-step fault finding. You can add your own.
+- **Budget:** bills, pay, buckets and what is safe to spend.
+- **Phone extras:** sensors, level, ruler, sleep sounds, media player, Bluetooth remote, private browser and an AI chat that runs on the phone once you add a model file.
+- **Looking after your data:** backup and restore, earlier versions of notes, a bin for deleted things, and private notes locked with a passphrase.
+
+## What is in the code
 
 - `core/` vault format, safe saves and the list of working features. Plain Kotlin with no Android code, so it can be tested on any computer.
-- `app/` the Android app: folder access, search index and screens.
+- `app/` the Android app: folder access, search index and screens. Kotlin and Jetpack Compose.
 - `forge/` file, PDF, picture, sound and video tools.
 - `budget/` budgeting.
 - `gillcentre/` sensors, sleep sounds, media, private browser and offline AI.
-- `docs/` vault format and the list of other people's code.
+- `docs/` [how the vault folder is laid out](docs/vault-format.md) and [other people's code](docs/third-party.md).
 
 ## Build
 Needs JDK 17 or later and the Android SDK (platform 36, build tools 36.0.0). Set `ANDROID_HOME`, then:
