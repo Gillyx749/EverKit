@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.EverKit" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+    </style>
+    <color name="window">#FF1C2B33</color>
+</resources>

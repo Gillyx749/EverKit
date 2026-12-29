@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">EverKit</string>
+    <string name="share_as_note">New EverKit note</string>
+    <string name="capture">Quick capture</string>
+    <string name="new_task">New to-do</string>
+    <string name="mark_done">Mark done</string>
+    <string name="widget_capture">EverKit capture</string>
+    <string name="widget_tasks">EverKit to-dos</string>
+    <string name="widget_empty">Nothing due. Tap to open EverKit.</string>
+    <string name="read_pdf">Read in EverKit</string>
+</resources>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EverKit</title>
+<style>
+:root { color-scheme: dark; --red: #5cc8b5; --card: #1a2028; --dim: #9fabb8; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0f1318; color: #eef1f4; font: 16px/1.45 system-ui, sans-serif; }
+main { max-width: 1100px; margin: auto; padding: 24px 16px 64px; }
+h1 { margin: 0 0 20px; font-size: 28px; } h1 b { color: var(--red); }
+h2 { margin: 32px 0 12px; font-size: 20px; }
+button, input { font: inherit; color: inherit; border: 0; border-radius: 12px; padding: 12px 16px; background: #28313d; }
+button { cursor: pointer; } button.main, button[aria-selected=true] { background: var(--red); color: #08221d; font-weight: 600; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+[hidden] { display: none !important; }
+#login { max-width: 320px; margin: 18vh auto; display: grid; gap: 12px; }
+#login input { font-size: 24px; letter-spacing: .3em; text-align: center; }
+.dim { color: var(--dim); } .error { color: #ff8088; min-height: 1.5em; margin: 0; }
+#stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.stat { background: var(--card); border-radius: 16px; padding: 14px 16px; }
+.stat strong { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+#player { width: 100%; max-height: 75vh; background: #000; border-radius: 16px; }
+.bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+#where { flex: 1; min-width: 160px; overflow-wrap: anywhere; }
+.row { display: flex; gap: 8px; margin-top: 6px; }
+.row > button:first-child { flex: 1; min-width: 0; text-align: left; background: var(--card); overflow-wrap: anywhere; }
+.row > button:hover { background: #28313d; }
+.size { float: right; margin-left: 12px; color: var(--dim); font-size: 14px; }
+.done { text-decoration: line-through; color: var(--dim); }
+form.bar input, #find { flex: 1; min-width: 0; }
+#tabs { margin: 28px 0 16px; }
+#videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.film { background: var(--card); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+.film > button:first-child { padding: 0; background: none; text-align: left; border-radius: 0; flex: 1; }
+.film img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #000; }
+.film span { display: block; padding: 10px 14px 0; overflow-wrap: anywhere; } .film .dim { padding: 2px 14px 10px; font-size: 14px; }
+.film > button:last-child { margin: 0 14px 14px; padding: 8px; }
+</style>
+<form id="login" hidden>
+  <h1>Ever<b>Kit</b></h1>
+  <label for="pin">Enter the PIN shown on the phone</label>
+  <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off">
+  <button class="main">Open</button>
+  <p class="error" id="loginError" role="alert"></p>
+</form>
+<main id="app" hidden>
+  <h1>Ever<b>Kit</b></h1>
+  <div id="stats"></div>
+  <section id="watch" hidden>
+    <h2 id="title"></h2>
+    <video id="player" controls></video>
+    <p class="dim" id="note"></p>
+  </section>
+  <div class="bar" id="tabs" role="tablist">
+    <button role="tab" data-tab="video">Videos</button><button role="tab" data-tab="music">Music</button>
+    <button role="tab" data-tab="files">All files</button>
+  </div>
+  <p class="error" id="message" role="status"></p>
+  <section id="library" hidden>
+    <div class="bar"><input id="find" type="search" placeholder="Search" aria-label="Search"></div><br>
+    <div id="videos"></div><div id="songs"></div><p class="dim" id="none"></p>
+  </section>
+  <section id="folders" hidden>
+    <div class="bar">
+      <button id="up">Up</button><span id="where"></span>
+      <button class="main" id="send">Send files to phone</button><input type="file" id="pick" multiple hidden>
+    </div>
+    <div id="files"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let here = '', timer, tab = 'video', library = [], queue = [];
+const make = (tag, text, click) => { const e = document.createElement(tag); e.textContent = text; if (click) e.onclick = click; return e; };
+const size = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : Math.ceil(n / 1e3) + ' KB';
+const link = (path, extra = '') => '/file?path=' + encodeURIComponent(path) + extra;
+
+async function ask(url, options) {
+  const reply = await fetch(url, options), data = await reply.json();
+  if (reply.status === 401 && url !== '/login') { clearInterval(timer); $('app').hidden = true; $('login').hidden = false; $('pin').focus(); }
+  if (!reply.ok) throw new Error(data.error);
+  return data;
+}
+const post = (url, body) => ask(url, { method: 'POST', body: JSON.stringify(body) });
+
+async function open() {
+  try { stats(await ask('/api/status')); } catch { return; }
+  $('app').hidden = false;
+  clearInterval(timer); timer = setInterval(() => document.hidden || ask('/api/status').then(stats, () => {}), 15000);
+  show(tab);
+}
+function stats(s) {
+  const all = [['Battery', s.battery + '%' + (s.charging ? ' ⚡' : '')], ['Free space', size(s.free)], ['Phone temperature', s.temp.toFixed(1) + '°C']];
+  $('stats').replaceChildren(...all.map(([name, value]) => { const d = make('div', ''); d.className = 'stat'; d.append(make('strong', value), make('span', name)); d.lastChild.className = 'dim'; return d; }));
+}
+async function show(name) {
+  tab = name; $('message').textContent = '';
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+  $('library').hidden = name !== 'video' && name !== 'music'; $('folders').hidden = name !== 'files';
+  if (name === 'files') return go(here);
+  try {
+    $('find').value = ''; $('videos').replaceChildren(); $('songs').replaceChildren(); $('none').textContent = 'Loading…';
+    const { items } = await ask('/api/media?kind=' + name);
+    if (tab === name) { library = items; draw(); }
+  } catch (e) { $('message').textContent = e.message; }
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => show(b.dataset.tab));
+const length = ms => { const s = Math.round(ms / 1000), two = n => String(n).padStart(2, '0'); return s >= 3600 ? Math.floor(s / 3600) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60) : Math.floor(s / 60) + ':' + two(s % 60); };
+const save = path => make('button', 'Download', () => location.href = link(path, '&save=1'));
+function draw() {
+  const words = $('find').value.toLowerCase().split(/\s+/), found = library.filter(i => words.every(w => (i.name + ' ' + i.artist + ' ' + i.album + ' ' + i.folder).toLowerCase().includes(w)));
+  $('none').textContent = found.length ? '' : library.length ? 'Nothing matches.' : tab === 'video' ? 'No videos on the phone.' : 'No music on the phone.';
+  $('videos').replaceChildren(...(tab === 'video' ? found : []).map(i => {
+    const card = make('div', ''), main = make('button', '', () => openFile(i.path, i.name)), img = new Image(), about = make('span', length(i.ms) + ', ' + size(i.size));
+    card.className = 'film'; about.className = 'dim'; img.loading = 'lazy'; img.alt = ''; img.src = '/thumb?id=' + i.id;
+    main.append(img, make('span', i.name), about); card.append(main, save(i.path)); return card;
+  }));
+  $('songs').replaceChildren(...(tab === 'music' ? found : []).map((i, n) => {
+    const row = make('div', ''), main = make('button', i.name, () => { queue = found.slice(n + 1); openFile(i.path, i.name + ', ' + i.artist, true); }), about = make('span', i.artist + ', ' + length(i.ms));
+    row.className = 'row'; about.className = 'size'; main.append(about); row.append(main, save(i.path)); return row;
+  }));
+}
+$('find').oninput = draw;
+async function showFolder(path) {
+  const data = await ask('/api/list?path=' + encodeURIComponent(path));
+  here = data.path;
+  $('where').textContent = here || 'Phone storage';
+  $('up').disabled = !here;
+  $('files').replaceChildren(...data.items.map(f => {
+    const full = (here ? here + '/' : '') + f.name, row = make('div', '');
+    row.className = 'row';
+    const main = make('button', (f.dir ? '📁 ' : '') + f.name, () => f.dir ? go(full) : openFile(full, f.name));
+    if (!f.dir) { const s = make('span', size(f.size)); s.className = 'size'; main.append(s); }
+    row.append(main);
+    if (!f.dir) row.append(make('button', 'Download', () => location.href = link(full, '&save=1')));
+    return row;
+  }));
+  if (!data.items.length) $('files').append(make('p', 'This folder is empty.'));
+}
+const go = path => showFolder(path).catch(e => $('message').textContent = e.message);
+$('up').onclick = () => go(here.split('/').slice(0, -1).join('/'));
+
+async function openFile(path, name, keep) {
+  if (!keep) queue = [];
+  if (!/\.(mkv|mp4|m4v|webm|mov|3gp|avi|mp3|m4a|flac|wav|ogg|opus|aac)$/i.test(path)) return window.open(link(path));
+  const player = $('player');
+  $('watch').hidden = false; $('title').textContent = name; $('note').textContent = '';
+  player.replaceChildren();
+  const { subs } = await ask('/api/subs?path=' + encodeURIComponent(path)).catch(() => ({ subs: [] }));
+  subs.forEach((s, i) => {
+    const t = document.createElement('track');
+    t.kind = 'subtitles'; t.label = s.name.replace(/\.srt$/i, ''); t.src = '/subs?path=' + encodeURIComponent(s.path); t.default = i === 0;
+    player.append(t);
+  });
+  player.onerror = () => $('note').textContent = "This browser can't play that file. Download it, or watch it on the phone.";
+  player.onended = () => { const next = queue.shift(); if (next) openFile(next.path, next.name + ', ' + next.artist, true); };
+  player.src = link(path);
+  player.play().catch(() => {});
+  if (!keep) $('watch').scrollIntoView({ behavior: 'smooth' });
+}
+
+$('send').onclick = () => $('pick').click();
+$('pick').onchange = async () => {
+  const folder = here;
+  for (const f of [...$('pick').files]) {
+    $('message').textContent = 'Sending ' + f.name + '…';
+    try { const r = await ask('/upload?path=' + encodeURIComponent(folder) + '&name=' + encodeURIComponent(f.name), { method: 'PUT', body: f }); $('message').textContent = 'Saved ' + r.name; }
+    catch (e) { $('message').textContent = f.name + ': ' + e.message; break; }
+  }
+  $('pick').value = ''; go(here);
+};
+
+$('login').onsubmit = async e => {
+  e.preventDefault(); $('loginError').textContent = '';
+  try { await post('/login', { pin: $('pin').value }); $('pin').value = ''; $('login').hidden = true; open(); }
+  catch (err) { $('loginError').textContent = err.message; }
+};
+open();
+</script>
+</html>

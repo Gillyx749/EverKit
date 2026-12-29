@@ -1,0 +1,8 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="capture" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/capture">
+        <intent android:action="app.everkit.CAPTURE" android:targetPackage="app.everkit" android:targetClass="app.everkit.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="task" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/new_task">
+        <intent android:action="app.everkit.NEW_TASK" android:targetPackage="app.everkit" android:targetClass="app.everkit.MainActivity" />
+    </shortcut>
+</shortcuts>

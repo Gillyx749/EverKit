@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gc_bg">#FF0F1318</color>
+    <color name="gc_burner_bg">#FF17191C</color>
+    <style name="GillCentre" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/gc_bg</item>
+        <item name="android:statusBarColor">@color/gc_bg</item>
+        <item name="android:navigationBarColor">@color/gc_bg</item>
+        <item name="android:colorAccent">#FF5CC8B5</item>
+        <item name="android:alertDialogTheme">@style/GillCentreDialog</item>
+        <item name="android:timePickerDialogTheme">@style/GillCentreDialog</item>
+        <item name="android:datePickerDialogTheme">@style/GillCentreDialog</item>
+    </style>
+    <style name="GillCentre.Video">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="GillCentreBurner" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/gc_burner_bg</item>
+        <item name="android:statusBarColor">@color/gc_burner_bg</item>
+        <item name="android:navigationBarColor">@color/gc_burner_bg</item>
+        <item name="android:colorAccent">#FFFF7A3D</item>
+    </style>
+    <style name="GillCentreDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FF5CC8B5</item>
+        <item name="android:colorBackgroundFloating">#FF1E252E</item>
+    </style>
+</resources>

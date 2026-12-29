@@ -1,0 +1,95 @@
+{
+ "id": "blank-screen-windows",
+ "pack": "Computers",
+ "title": "Windows PC shows a black or blank screen",
+ "about": "Get the picture back, one check at a time.",
+ "also": [
+  "black screen",
+  "no display",
+  "monitor",
+  "no signal"
+ ],
+ "revision": 1,
+ "start": "power",
+ "steps": {
+  "power": {
+   "text": "Is the PC running, and does the monitor have power and a light?",
+   "why": "Listen for fans and check both power cables.",
+   "answers": {
+    "Yes, both": "cable",
+    "The PC does not start": "dead",
+    "The monitor has no light": "monitor"
+   }
+  },
+  "monitor": {
+   "text": "Check the monitor's own power cable and button, and try another wall socket. If it still has no light, try a different monitor. The PC may be fine."
+  },
+  "dead": {
+   "text": "This is a power fault and not a screen fault. Check the wall socket, the power cable and the switch on the back. Do not open the power supply: it can hold a dangerous charge when unplugged."
+  },
+  "cable": {
+   "text": "Reseat the video cable at both ends, and choose the right input on the monitor. If you have another cable or monitor, try it. Is there a picture?",
+   "why": "Plug in only one monitor, and unplug other accessories for this test.",
+   "answers": {
+    "Yes": "fixed",
+    "No": "keys"
+   }
+  },
+  "keys": {
+   "text": "Press Windows + Ctrl + Shift + B. You should hear a beep or see a flicker. Is there a picture?",
+   "why": "This restarts the graphics driver. It does not close anything you have open.",
+   "answers": {
+    "Yes": "driver",
+    "No": "project"
+   }
+  },
+  "project": {
+   "text": "Press Windows + P, then P again, then Enter. Is there a picture?",
+   "why": "Windows may be sending the picture to a screen that is not there.",
+   "answers": {
+    "Yes": "fixed",
+    "No": "cad"
+   }
+  },
+  "cad": {
+   "text": "Press Ctrl + Alt + Delete. Does a menu appear?",
+   "answers": {
+    "Yes": "explorer",
+    "No": "safe"
+   }
+  },
+  "explorer": {
+   "text": "Open Task Manager from that menu, choose Run new task, type explorer.exe and press Enter. Is the desktop back?",
+   "why": "The desktop is a program called Explorer, and it may have stopped.",
+   "answers": {
+    "Yes": "fixed",
+    "No": "safe"
+   }
+  },
+  "safe": {
+   "text": "Hold the power button until the PC turns off. Turn it on, and turn it off again as Windows starts. After two or three times Windows opens its repair screen, where you can choose Safe Mode. Is there a picture in Safe Mode?",
+   "why": "Anything you had not saved is lost.",
+   "answers": {
+    "Yes": "driver",
+    "No": "end-hardware"
+   }
+  },
+  "driver": {
+   "text": "The graphics driver is the likely cause. In Device Manager, open Display adapters, then your adapter. On its Driver tab, roll the driver back if this began after an update, or update it if not. If neither helps, use System Restore to go back to a day when it worked."
+  },
+  "end-hardware": {
+   "text": "With no picture even in Safe Mode, and with another cable and monitor ruled out, a hardware fault is likely. Your files are probably still safe on the drive. If you have no backup, say so before anyone repairs the PC."
+  },
+  "fixed": {
+   "text": "It is working again. Save what fixed it, in case it comes back."
+  }
+ },
+ "sources": [
+  {
+   "title": "Troubleshooting blank screens in Windows",
+   "by": "Microsoft Support",
+   "url": "https://support.microsoft.com/ja-JP/Windows/Hardware/Display-Graphics/troubleshooting-blank-screens-in-windows",
+   "seen": "2026-12-28"
+  }
+ ]
+}
