@@ -69,6 +69,9 @@ object Markdown {
     private fun cells(line: String): List<String> =
         line.trim().removePrefix("|").removeSuffix("|").split(Regex("(?<!\\\\)\\|")).map { it.trim().replace("\\|", "|") }
 
+    /** The text without its marks, still line by line and with its bullets. */
+    fun lines(text: String): String = text.lines().joinToString("\n") { l -> val bullet = Regex("^(\\s*)[-*+]\\s+(.*)").find(l); if (bullet != null) bullet.groupValues[1] + "• " + plain(bullet.groupValues[2]) else plain(l) }.replace(Regex("\n{3,}"), "\n\n").trim()
+
     /** Just the words, on one line, for previews. */
     fun plain(source: String): String = parse(source).mapNotNull { b ->
         when (b) {

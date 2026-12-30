@@ -17,6 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.compose.LifecycleStartEffect
+import app.everkit.data.HomePart
 import app.everkit.core.ListFile
 import app.everkit.core.Capabilities
 import app.everkit.core.Markdown
@@ -48,7 +52,12 @@ internal fun NoteRow(n: NoteFile, open: () -> Unit) = ListItem(
 )
 
 @Composable
-fun Home(m: AppViewModel, s: VaultState.Open, modifier: Modifier) = LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+fun Home(m: AppViewModel, s: VaultState.Open, modifier: Modifier) {
+    // A new one each time the page is opened or come back to.
+    var saying by remember { mutableStateOf("") }
+    LifecycleStartEffect(Unit) { saying = m.look.saying(); onStopOrDispose {} }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+        if (HomePart.SAYING in s.home && saying.isNotEmpty()) item(key = "saying") { Text("“$saying”", Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), fontStyle = FontStyle.Italic, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     item {
         OutlinedTextField(m.query, m::search, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             placeholder = { Text("Search everything") }, leadingIcon = { Icon(Icons.Filled.Search, null) },
@@ -57,6 +66,7 @@ fun Home(m: AppViewModel, s: VaultState.Open, modifier: Modifier) = LazyColumn(m
     if (m.query.isNotBlank()) searchResults(m, s) else {
         notices(m, s)
         homeParts(m, s)
+    }
     }
 }
 
@@ -68,7 +78,7 @@ private fun LazyListScope.searchResults(m: AppViewModel, s: VaultState.Open) {
     if (tools.isNotEmpty()) {
         item { Heading("In EverKit") }
         items(tools, key = { it.id }) { c ->
-            ListItem({ Text(c.name) }, Modifier.clickable { when (c.id) { "tasks" -> m.go(Screen.Tasks); "knowledge" -> m.go(Screen.Library); "tools" -> m.go(Screen.Tools); "menu" -> m.push(Screen.MenuEditor); "feedback" -> m.push(Screen.Feedback); "projects" -> m.push(Screen.Projects); "equipment" -> m.push(Screen.Equipment); "network" -> m.push(Screen.Network); "inventory", "inventory.csv" -> m.push(Screen.Inventory); "inventory.sheets" -> m.push(Screen.CountSheets); "notes.attach", "links" -> m.push(Screen.Help); "notes.browse" -> m.go(Screen.Notes); "notes.trash" -> m.push(Screen.Trash); "private" -> m.push(Screen.Private); "backup" -> m.push(Screen.Backup); "sections" -> m.push(Screen.Sections); "inbox" -> m.push(Screen.Inbox); "home.edit" -> m.push(Screen.HomeEditor); "attachments.unused" -> m.push(Screen.Files); "widgets", "favourites" -> m.push(Screen.Help); else -> m.go(Screen.Vault) } },
+            ListItem({ Text(c.name) }, Modifier.clickable { when (c.id) { "tasks" -> m.go(Screen.Tasks); "knowledge" -> m.go(Screen.Library); "tools" -> m.go(Screen.Tools); "menu" -> m.push(Screen.MenuEditor); "feedback" -> m.push(Screen.Feedback); "projects" -> m.push(Screen.Projects); "equipment" -> m.push(Screen.Equipment); "network" -> m.push(Screen.Network); "inventory", "inventory.csv" -> m.push(Screen.Inventory); "inventory.sheets" -> m.push(Screen.CountSheets); "notes.attach", "links" -> m.push(Screen.Help); "notes.browse" -> m.go(Screen.Notes); "notes.trash" -> m.push(Screen.Trash); "private" -> m.push(Screen.Private); "backup" -> m.push(Screen.Backup); "server" -> m.push(Screen.Server); "sections" -> m.push(Screen.Sections); "inbox" -> m.push(Screen.Inbox); "home.edit" -> m.push(Screen.HomeEditor); "attachments.unused" -> m.push(Screen.Files); "widgets", "favourites" -> m.push(Screen.Help); else -> m.go(Screen.Vault) } },
                 colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
         }
     }
@@ -180,6 +190,10 @@ fun VaultScreen(m: AppViewModel, s: VaultState.Open, choose: () -> Unit, modifie
         if (s.binned > 0) TextButton({ m.push(Screen.Trash) }) { Text("Trash (${s.binned})") }
         m.busy?.let { LinearProgressIndicator(Modifier.fillMaxWidth()); Quiet(it) }
         HorizontalDivider()
+        Text("Your server", style = MaterialTheme.typography.titleMedium)
+        Quiet("Send projects to EverKit on your own server, keep both in step, and move finished ones off the phone.")
+        OutlinedButton({ m.push(Screen.Server) }) { Text(if (m.desk.server == null) "Connect to your server" else "Open the server page") }
+        HorizontalDivider()
         Text("Copy to another phone or a PC", style = MaterialTheme.typography.titleMedium)
         val c = s.copyCheck
         Text(when {
@@ -209,7 +223,7 @@ fun VaultScreen(m: AppViewModel, s: VaultState.Open, choose: () -> Unit, modifie
 
 @Composable
 fun Help(s: VaultState.Open, modifier: Modifier) = LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-    item { Text("EverKit works offline. Everything you make stays in the vault folder you chose. Only the network tools, downloads and language packs ever connect to anything, and only when you tap their button.") }
+    item { Text("EverKit works offline. Everything you make stays in the vault folder you chose. Only the network tools, downloads, language packs and your own server page ever connect to anything, and only when you tap their button.") }
     items(Capabilities.visible.filter { it.module !in s.off }, key = { it.id }) { c -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(c.name, style = MaterialTheme.typography.titleMedium); Text(c.help) } }
     item { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Moving to a new phone", style = MaterialTheme.typography.titleMedium)

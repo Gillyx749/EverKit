@@ -45,7 +45,10 @@ internal fun FileToolPage(m: AppViewModel, id: String, modifier: Modifier) {
     val t = fileTool(id) ?: return
     // What was picked is handed over once, so that opening the tool again later starts empty.
     val open = remember(id) { Open(t, m.inHand, camera = m.scanFirst).also { m.scanFirst = false } }
-    Box(modifier.imePadding()) { key(id) { EngineScreen(open) { m.push(Screen.FileJobs) } } }
+    Column(modifier.imePadding()) {
+        if (id == DOWNLOADER) com.fileforge.app.DownloaderUpdate()
+        Box(Modifier.weight(1f)) { key(id) { EngineScreen(open) { m.push(Screen.FileJobs) } } }
+    }
 }
 @Composable
 internal fun FileJobs(m: AppViewModel, snack: SnackbarHostState, modifier: Modifier) {

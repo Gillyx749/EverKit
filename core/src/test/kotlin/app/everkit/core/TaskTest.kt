@@ -55,6 +55,12 @@ class TaskTest {
         }
     }
 
+    @Test fun `a completed date ticks it off`() {
+        val now = Instant.parse("2026-12-30T01:00:00Z"); val day = LocalDate.parse("2026-12-20"); val t = Task("", "Seal", created = now, updated = now)
+        val f = t.finishedOn(day, now); assertTrue(f.done); assertEquals(day, f.completed); assertTrue(f.finishedOn(null, now).done)
+        assertFalse(t.withSchedule(day, null, Repeat.WEEKLY).finishedOn(day, now).done)
+    }
+
     @Test fun `ticking`() {
         val once = task().withSchedule(d("2026-12-28"), LocalTime.NOON, Repeat.NONE)
         val done = once.ticked(now, d("2026-12-28"))

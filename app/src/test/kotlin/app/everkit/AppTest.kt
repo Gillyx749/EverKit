@@ -219,8 +219,8 @@ class AppTest {
             waitText("Search everything"); page("To-dos")
             rule.onNodeWithText("New to-do", useUnmergedTree = true).performClick(); waitText("What needs doing")
             rule.onAllNodes(hasSetTextAction())[0].performTextInput("Service")
-            rule.onNodeWithText("None").performClick(); waitText("Set date"); rule.onNodeWithText("Set date").performClick()
-            waitText("Today"); rule.onNodeWithText("None").performClick()
+            rule.onAllNodesWithText("None")[0].performClick(); waitText("Set date"); rule.onNodeWithText("Set date").performClick()
+            waitText("Today"); rule.onAllNodesWithText("None")[0].performClick()
             waitText("Set time"); rule.onNodeWithContentDescription("11 o'clock").performClick(); rule.onNodeWithContentDescription("40 minutes").performScrollTo().performClick(); repeat(2) { rule.onNodeWithText("− 1 minute").performScrollTo().performClick() }; waitText("11:38 AM"); a.shot("27-time"); rule.onNodeWithText("Set time").performClick()
             waitText("Notifications are off"); a.shot("9-task-editor")
             rule.onNodeWithText("Weekly").performScrollTo().performClick()
@@ -385,15 +385,15 @@ class AppTest {
             waitFor { rule.onAllNodesWithContentDescription("Remove from favourites").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithContentDescription("Back").performClick(); waitText("Favourites")
             rule.onNodeWithText("More").performClick(); rule.onNodeWithText("Change the home page").performScrollTo().performClick()
-            waitText("Search always stays")
+            waitText("The saying and search")
             rule.onNodeWithContentDescription("Move Favourites up").performClick()
-            rule.onAllNodes(isToggleable()).let { t -> t[9].performClick(); rule.waitForIdle(); t[10].performClick() }
+            rule.onAllNodes(isToggleable()).let { t -> t[11].performScrollTo().performClick(); rule.waitForIdle(); t[12].performScrollTo().performClick() }
             waitFor { open().home.size == HomePart.entries.size }; a.shot("34-home-editor")
             rule.onNodeWithContentDescription("Back").performClick(); rule.onNodeWithText("Home").performClick()
             seeHome("No backup made"); a.shot("35-home")
         }
         val s = Vault.open(FileStorage(dir)).first
-        assertTrue(s.setting("home.parts")!!.startsWith("shortcuts,projects,today,tools,favourites,inbox,")); assertEquals(open().notes.single { it.note.title == "by hand" }.note.id, s.setting("favourites"))
+        assertTrue(s.setting("home.parts")!!.startsWith("saying,shortcuts,projects,today,shopping,tools,favourites,inbox,")); assertEquals(open().notes.single { it.note.title == "by hand" }.note.id, s.setting("favourites"))
         assertEquals(emptyList<Any>(), HomePart.read(HomePart.write(emptyList())))
     }
 
@@ -703,8 +703,8 @@ class AppTest {
             lateinit var m: AppViewModel
             a.onActivity { m = androidx.lifecycle.ViewModelProvider(it)[AppViewModel::class.java]; m.setDays(listOf(BigDay("Big trip", LocalDate.now().plusDays(12)), BigDay("Past", LocalDate.now().minusDays(1)))) }
             waitFor { open().days.size == 2 }
-            rule.onNodeWithText("Home").performClick(); waitText("Big trip"); waitText("12 days"); rule.onNodeWithText("Past").assertDoesNotExist()
-            rule.onNodeWithText("Big trip").performClick(); waitText("1 day ago"); a.shot("55-days")
+            rule.onNodeWithText("Home").performClick(); seeHome("Big trip"); waitText("12 days"); rule.onNodeWithText("Past").assertDoesNotExist()
+            onHome("Big trip"); waitText("1 day ago"); a.shot("55-days")
             rule.onNodeWithContentDescription("Remove Past").performClick(); waitFor { open().days.size == 1 }
             rule.runOnIdle { m.openItem("tool:intervals") }
             waitText("Ready made"); a.shot("56-intervals"); rule.onNodeWithText("Exercise: 20 seconds on, 10 off").performClick()
@@ -782,7 +782,7 @@ class AppTest {
             waitText("2 in a row"); a.shot("62-habits")
             rule.runOnIdle { m.openItem("tool:shopping") }; waitText("Add something"); rule.onNodeWithText("Add something").performTextInput("Milk\nBread\nEggs"); rule.onNodeWithText("Add").performClick()
             waitText("Eggs"); rule.onNodeWithText("Bread").performClick(); waitText("Clear ticked"); a.shot("63-shopping"); rule.onNodeWithText("Clear ticked").performClick(); waitFor { list(ListFile.SHOPPING).items.map { it.name } == listOf("Milk", "Eggs") }
-            repeat(3) { rule.onNodeWithContentDescription("Back").performClick(); rule.waitForIdle() }; waitText("Stretch"); a.shot("64-home-habits")
+            repeat(3) { rule.onNodeWithContentDescription("Back").performClick(); rule.waitForIdle() }; seeHome("Stretch"); a.shot("64-home-habits")
         }
         val v = Vault.open(FileStorage(dir)).first
         assertEquals(2, v.list(ListFile.WORK).shifts.size); assertEquals(2, v.list(ListFile.HABITS).habits.single().done.size); assertEquals(2, v.list(ListFile.SHOPPING).items.size)

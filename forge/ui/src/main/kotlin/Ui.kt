@@ -113,6 +113,16 @@ private fun Modifier.toggleableRow(on: Boolean, set: (Boolean) -> Unit) = toggle
     }
 }
 
+/** Looks for the newest downloader and installs it, in one tap. A download that is not right is never put in use. */
+@Composable fun DownloaderUpdate() { val scope = rememberCoroutineScope(); val u = remember { Forge.engines.firstNotNullOfOrNull { it.updater } } ?: return; val e = remember { Forge.engines.first { it.updater != null } }
+    var n by remember { mutableIntStateOf(0) }; var note by rememberSaveable { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }; var p by remember { mutableFloatStateOf(0f) }
+    val ver by produceState("…", n) { value = withContext(Dispatchers.IO) { runCatching { e.version() }.getOrElse { "not working" } } }
+    fun go() { busy = true; p = 0f; note = "Looking for a newer version"; scope.launch { note = try { withContext(Dispatchers.IO) { val top = u.releases().firstOrNull(); val now = e.version()
+        if (top == null) "No releases were found." else if (top.version == now) "You already have the newest version." else { u.install(top) { x, m -> p = x; note = m }; "Updated from $now to ${top.version}." } } } catch (x: CancellationException) { throw x } catch (x: Exception) { x.message ?: "The update failed. The version you had still works." }; busy = false; n++ } }
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) { Column(Modifier.padding(12.dp), Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Downloader (yt-dlp)", fontWeight = FontWeight.Medium); Text(ver, style = MaterialTheme.typography.bodySmall) }; OutlinedButton({ go() }, enabled = !busy) { Text("Update to newest") } }
+        if (busy) { if (p > 0) LinearProgressIndicator({ p }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth()) }; note?.let { Text(it, style = MaterialTheme.typography.bodySmall) } } } }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun EngineCard(e: Engine, snack: SnackbarHostState) { val scope = rememberCoroutineScope(); var n by remember { mutableIntStateOf(0) }; var note by rememberSaveable { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }; var p by remember { mutableFloatStateOf(0f) }; var list by remember { mutableStateOf<List<Release>?>(null) }; var log by remember { mutableStateOf(false) }; var ch by remember { mutableStateOf(e.updater?.channel) }; var langs by remember { mutableStateOf(false) }; if (langs) Languages { langs = false }
     val ver by produceState("…", n) { value = withContext(Dispatchers.IO) { runCatching { e.version() }.getOrElse { "not working" } } }

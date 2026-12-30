@@ -41,6 +41,7 @@ fun EverKitRoot(m: AppViewModel) {
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { m.folderChosen(it) }
         SaveAsYouGo(m)
         KeepOffRecents(m.screen == Screen.Private || m.screen == Screen.PrivateEditor || m.screen == Screen.Budget && m.budget?.demo != true && budgetSecure(m))
+        KeepAwake(m.long != null)
         val snack = remember { SnackbarHostState() }
         LaunchedEffect(m.message) { m.message?.let { snack.showSnackbar(it); m.message = null } }
         m.createIn?.let { (_, sub) ->
@@ -60,6 +61,8 @@ fun EverKitRoot(m: AppViewModel) {
                 VaultState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
                 is VaultState.None -> Scaffold(snackbarHost = { SnackbarHost(snack) }) { Setup(m, s.error, m.busy, { picker.launch(null) }, Modifier.padding(it)) }
                 is VaultState.Open -> BoxWithConstraints {
+                    // Only reads what this vault remembers about the server. It does not connect.
+                    LaunchedEffect(s.id, m.desk.server) { m.desk.remember() }
                     val wide = maxWidth >= 600.dp
                     BackHandler(m.canGoBack, m::back)
                     val tabs = tabs(s)
@@ -86,6 +89,7 @@ fun EverKitRoot(m: AppViewModel) {
                                     actions = {
                                         if (m.screen == Screen.Editor || m.screen == Screen.TaskEditor || m.screen == Screen.RecordEditor || m.screen == Screen.PrivateEditor) EditorActions(m)
                                         if (m.screen == Screen.Private && s.privateNotes != null) TextButton(m::lockPrivate) { Text("Lock") }
+                                        if (m.screen == Screen.Home && "tools" !in s.off) IconButton({ m.openItem(app.everkit.core.Tool.AI.id) }) { Icon(androidx.compose.ui.res.painterResource(R.drawable.i_smart_toy), "AI chat") }
                                         m.item?.let { Star(m, s, it) }
                                         if (m.screen != Screen.Feedback) FeedbackButton({ placeName(m, s) }, m)
                                         if (top) IconButton({ m.push(Screen.Help) }) { Icon(Icons.Filled.Info, "Help") }
@@ -155,6 +159,8 @@ fun EverKitRoot(m: AppViewModel) {
                                 Screen.Private -> PrivateNotes(m, s, mod)
                                 Screen.PrivateEditor -> PrivateEditor(m, mod)
                                 Screen.Backup -> BackupScreen(m, mod)
+                                Screen.Server -> ServerPage(m, s, mod)
+                                Screen.ServerProject -> ServerProjectPage(m, mod)
                                 Screen.Sections -> Sections(m, s, mod)
                                 Screen.Help -> Help(s, mod)
                             }
@@ -172,6 +178,13 @@ fun EverKitRoot(m: AppViewModel) {
 private fun KeepOffRecents(on: Boolean) {
     val window = LocalActivity.current?.window ?: return
     SideEffect { if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+}
+
+/** A sleeping phone drops the line, and a backup or sync can take a while. */
+@Composable
+private fun KeepAwake(on: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    SideEffect { if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
 }
 
 @Composable

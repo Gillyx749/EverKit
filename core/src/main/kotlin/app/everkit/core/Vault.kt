@@ -299,6 +299,33 @@ class Vault private constructor(
         return RecordFile(path, r, sha256(bytes), stat?.size ?: bytes.size.toLong(), stat?.modified ?: 0)
     }
 
+    // ---- sync: an item that came from the server is written as it is, with its own ID and times ----
+
+    /** The file is not as it was when the sync looked at it, so the sync has to look again. */
+    internal class Moved : IOException("Changed in the meantime")
+    private fun same(path: String, sha: String): ByteArray = storage.read(path)?.takeIf { sha256(it) == sha } ?: throw Moved()
+    @Synchronized internal fun settle(cur: NoteFile?, note: Note, dir: String): NoteFile {
+        val old = cur?.let { same(it.path, it.sha) }
+        if (cur != null && !cur.inTrash) keepRevision(cur.note.id, cur.note.revision, old!!)
+        val stays = cur != null && dir == cur.path.substringBeforeLast('/')
+        val path = if (stays && note.title == cur!!.note.title) cur.path else freePath(dir, note.title, except = cur?.path.takeIf { stays })
+        return store(path, note, previousPath = cur?.path.takeIf { it != path })
+    }
+    @Synchronized internal fun settle(cur: TaskFile?, task: Task): TaskFile { cur?.let { same(it.path, it.sha) }; return storeTask(task, cur?.path ?: "$TASKS/${task.id}.json") }
+    @Synchronized internal fun settle(cur: RecordFile?, record: Record): RecordFile { cur?.let { same(it.path, it.sha) }; return storeRecord(record, cur) }
+    internal fun openFile(path: String): InputStream? = storage.open(path)
+    @Synchronized internal fun sizeOf(path: String): Long? = storage.stat(path)?.takeIf { !it.isDir }?.size
+    /** Reads a file of any size. Null if there is none. */
+    internal fun sum(path: String, at: (Long) -> Unit = {}): RemoteFile? = storage.open(path)?.use { i ->
+        val d = java.security.MessageDigest.getInstance("SHA-256"); val b = ByteArray(65536); var n = 0L
+        while (true) { val r = i.read(b); if (r < 0) break; d.update(b, 0, r); n += r; at(n) }
+        RemoteFile(n, d.digest().hex())
+    }
+    internal fun shelves(): List<String> = storage.list(SyncBook.FOLDER).filter { !it.isDir && it.name.endsWith(".json") }.map { it.name.removeSuffix(".json") }.filter(NoteFormat::isId)
+    /** Files that earlier versions of notes name, by note. */
+    @Synchronized internal fun revisionFiles(except: Set<String>): Set<String> = storage.list(REVISIONS).filter { it.isDir && it.name !in except }.flatMap { d ->
+        storage.list("$REVISIONS/${d.name}").flatMap { e -> storage.read("$REVISIONS/${d.name}/${e.name}")?.let { NoteFormat.parse(it.decodeToString()).run { attachments + Synced.named(body) } }.orEmpty() } }.toSet()
+
     /** Writes a file for use outside EverKit and returns its path. Never replaces an earlier one. */
     @Synchronized
     fun export(name: String, extension: String, content: ByteArray): String {

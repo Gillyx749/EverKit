@@ -13,7 +13,7 @@ Thanks for helping. EverKit keeps your projects, notes, tools and information in
 
 ## Please know
 - This is a beta. Do not make it the only place you keep anything important.
-- Nothing is sent to anyone. Your notes stay in the folder you chose.
+- Nothing is sent to us or anyone else. Your notes stay in the folder you chose, unless you connect your own server and send projects to it.
 - Private notes and a locked budget cannot be recovered if you forget the passphrase.
 - To update, install the newer APK over the old one. Do not uninstall first.
 
@@ -24,6 +24,7 @@ Use it the way you normally would. These are the most useful things to check:
 - Browse Tools and Knowledge. Is anything hard to find or confusing?
 - Convert or merge a file you have a copy of.
 - Make a backup and restore it into a different folder.
+- If you run a home server: set up [EverKit Web](web/README.md), send a project to it and sync.
 
 ## Reporting problems
 In the app, use the feedback button on any page to note a bug or idea as you go. Then open **App feedback**, tap **Copy all**, and paste it into a new issue on this project's **Issues** page. **Share** also works if you would rather send it as a message.

@@ -98,6 +98,8 @@ object Capabilities {
             "Clock on and off, take breaks, or add shifts by hand. A roster can repeat each week or in any pattern. Pay and tax gives an estimate for Australian residents from published rates, which you can replace with your own when they change.", "tools"),
         Capability("daily", "Habits, skills, journal and shopping", listOf("learning", "routine", "diary", "groceries", "streak"), true,
             "Habits can be for certain weekdays, and today's show on the home page. Skills keep your level, your aim and the days you practised. The journal has one page for each day, kept as notes in Notes/Journal. Habits, skills, work hours and the shopping list are each one file in Records/Lists of your vault.", "tools"),
+        Capability("server", "Your own server", listOf("sync", "send project", "archive", "computer", "web app", "tailscale", "portainer"), true,
+            "Send the projects you choose to EverKit on your own server, and keep both copies in step. Archive to server checks every photo and file there, then takes the project off the phone, and Bring back returns it. If the same thing was changed in both places, you choose which to keep. Nothing is sent until you tap a button, and private notes and the budget never go with a project.", "projects"),
         Capability("menu", "Bottom menu", listOf("tabs", "navigation"), true, "Choose which three pages sit between Home and More. Everything else stays under More."),
     )
     val visible get() = all.filter { it.working }

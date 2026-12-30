@@ -24,6 +24,11 @@ From GillCentre and Burner:
 - llama.cpp (MIT), from llama-cpp-python 0.3.38. Its licence text is in the app
 - Block list for ads and trackers, by its own licence, which is in the app (`blocklist-license.txt`)
 
+In EverKit Web:
+
+- marked (MIT), DOMPurify (Apache 2.0 or MPL 2.0), yauzl, yazl, pend and buffer-crc32 (MIT)
+- Its Docker image is built on the official Node.js image, which has Node.js (MIT and others) and Alpine Linux in it
+
 Used only for tests and not in the app: JUnit 4 (Eclipse Public License 1.0), Robolectric (MIT), AndroidX Test (Apache 2.0).
 
 ## Where the source of the ready-made parts is

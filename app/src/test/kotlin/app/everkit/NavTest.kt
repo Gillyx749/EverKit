@@ -103,7 +103,7 @@ class NavTest {
     @Test fun `an arranged home page is kept until the new one is chosen`() {
         val v = vault(); v.putSetting("home.parts", "notes,today")
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitText("There is a new home page"); assertEquals(listOf(HomePart.NOTES, HomePart.TODAY), open().home)
+            waitText("There is a new home page"); assertEquals(listOf(HomePart.SAYING, HomePart.NOTES, HomePart.TODAY, HomePart.SHOPPING), open().home)
             tap("Use the new one"); waitFor { open().home == HomePart.usual }; rule.onNodeWithText("There is a new home page", substring = true).assertDoesNotExist()
         }
     }

@@ -56,6 +56,17 @@ internal fun LazyListScope.homeParts(m: AppViewModel, s: VaultState.Open) {
             items(shown, key = { "t" + it.path }) { TaskRow(it, m) }
             if (open.isEmpty()) item { ThingRow(R.drawable.i_add_task, "Nothing to do", "Add a to-do") { m.newTask() } }
         }
+        HomePart.SAYING -> {} // above the search box, in Home
+        HomePart.SHOPPING -> {
+            val buy = s.lists[ListFile.SHOPPING].items.filter { !it.got }
+            if (buy.isNotEmpty()) {
+                item { Titled("${p.label}, ${buy.size}", "All") { m.openItem(Tool.SHOPPING.id) } }
+                items(buy.take(6), key = { "b" + it.name }) { b ->
+                    Row(Modifier.fillMaxWidth().toggleable(false, role = Role.Checkbox) { m.change(ListFile.SHOPPING) { it.tick(b) } }.padding(horizontal = 16.dp).heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Checkbox(false, null); Text(b.name, Modifier.weight(1f)) }
+                }
+                if (buy.size > 6) item { TextButton({ m.openItem(Tool.SHOPPING.id) }, Modifier.padding(horizontal = 8.dp)) { Text("and ${buy.size - 6} more") } }
+            }
+        }
         HomePart.TOOLS -> item {
             val ids = (m.look.most.filter { toolTitle(it, s) != null } + USUAL_TOOLS).distinct().take(8)
             Titled(p.label, "All") { m.go(Screen.Tools) }
@@ -187,13 +198,13 @@ fun HomeEditor(m: AppViewModel, s: VaultState.Open, modifier: Modifier) {
     var on by remember { mutableStateOf(s.home) }
     fun set(parts: List<HomePart>) { on = parts; m.setHome(parts) }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
-        item { Quiet("Search always stays at the top. Parts with nothing in them take no space.", Modifier.padding(bottom = 8.dp)) }
+        item { Quiet("The saying and search always stay at the top. Parts with nothing in them take no space.", Modifier.padding(bottom = 8.dp)) }
         items(on + (HomePart.entries - on.toSet()), key = { it.key }) { p ->
             val i = on.indexOf(p)
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(p.label); if (p.module in s.off) Quiet("Its section is switched off") }
-                if (i > 0) IconButton({ set(on.toMutableList().apply { removeAt(i); add(i - 1, p) }) }) { Icon(Icons.Filled.KeyboardArrowUp, "Move ${p.label} up") }
-                if (i >= 0 && i < on.lastIndex) IconButton({ set(on.toMutableList().apply { removeAt(i); add(i + 1, p) }) }) { Icon(Icons.Filled.KeyboardArrowDown, "Move ${p.label} down") }
+                if (i > 0 && p != HomePart.SAYING) IconButton({ set(on.toMutableList().apply { removeAt(i); add(i - 1, p) }) }) { Icon(Icons.Filled.KeyboardArrowUp, "Move ${p.label} up") }
+                if (i >= 0 && i < on.lastIndex && p != HomePart.SAYING) IconButton({ set(on.toMutableList().apply { removeAt(i); add(i + 1, p) }) }) { Icon(Icons.Filled.KeyboardArrowDown, "Move ${p.label} down") }
                 Switch(i >= 0, { set(if (it) on + p else on - p) })
             }
         }

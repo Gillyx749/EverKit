@@ -14,8 +14,8 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** A small file that holds one list or plan. [version] goes up when the shape changes, and a file from a newer version is never written over. */
-class ListFile<T>(val name: String, val version: Int, private val shape: KSerializer<T>, val empty: T) {
-    val path get() = "Records/Lists/$name.json"
+class ListFile<T>(val name: String, val version: Int, private val shape: KSerializer<T>, val empty: T, private val folder: String = "Records/Lists") {
+    val path get() = "$folder/$name.json"
     private val format get() = "everkit-list/$version"
     fun write(value: T): ByteArray = json.encodeToString(JsonObject.serializer(), JsonObject(mapOf<String, JsonElement>("format" to JsonPrimitive(format)) + json.encodeToJsonElement(shape, value).jsonObject)).toByteArray()
     fun read(bytes: ByteArray): T {
@@ -90,7 +90,7 @@ data class Shift(val from: Moment, val to: Moment, /** Unpaid minutes. */ val br
 }
 /** Clocked on now. [breakFrom] is set during a break. */
 @Serializable
-data class Clocked(val from: Moment, val breakFrom: Moment? = null, /** Finished breaks, in minutes. */ val breaks: Int = 0)
+data class Clocked(val from: Moment, val breakFrom: Moment? = null, /** Finished breaks, in minutes, with any seconds over in [breakSeconds]. */ val breaks: Int = 0, val breakSeconds: Int = 0)
 
 /** [pattern] has one letter for each day, w for work and - for off, and starts again when it runs out. [patternFrom] is the day its first letter stands for. */
 @Serializable
@@ -107,14 +107,16 @@ data class Work(
     fun next(at: LocalDateTime): Pair<LocalDateTime, LocalDateTime>? = (-1L..366L).firstNotNullOfOrNull { d -> planned(at.toLocalDate().plusDays(d))?.takeIf { it.second > at } }
     fun payday(today: LocalDate): LocalDate? = paid?.takeIf { payEvery > 0 }?.let { p -> today.plusDays(Math.floorMod(-ChronoUnit.DAYS.between(p, today), payEvery).toLong()) }
 
-    fun on(at: LocalDateTime) = if (now != null) this else copy(now = Clocked(at.truncatedTo(ChronoUnit.MINUTES)))
-    fun breakStart(at: LocalDateTime) = if (now == null || now.breakFrom != null) this else copy(now = now.copy(breakFrom = at.truncatedTo(ChronoUnit.MINUTES)))
-    fun breakEnd(at: LocalDateTime, zone: ZoneId): Work { val n = now ?: return this; val b = n.breakFrom ?: return this; return copy(now = n.copy(breakFrom = null, breaks = n.breaks + gap(b, at.truncatedTo(ChronoUnit.MINUTES), zone))) }
+    fun on(at: LocalDateTime) = if (now != null) this else copy(now = Clocked(at.truncatedTo(ChronoUnit.SECONDS)))
+    fun breakStart(at: LocalDateTime) = if (now == null || now.breakFrom != null) this else copy(now = now.copy(breakFrom = at.truncatedTo(ChronoUnit.SECONDS)))
+    fun breakEnd(at: LocalDateTime, zone: ZoneId): Work { val n = now ?: return this; val b = n.breakFrom ?: return this; val s = n.breakSeconds + gap(b, at, zone); return copy(now = n.copy(breakFrom = null, breaks = n.breaks + s / 60, breakSeconds = s % 60)) }
     /** Clocking off during a break ends the break too. */
     fun off(at: LocalDateTime, zone: ZoneId): Work = soFar(at, zone)?.let { copy(now = null, shifts = (shifts + it).sortedBy { s -> s.from }) } ?: this
     /** The shift as it would be if it ended now. */
-    fun soFar(at: LocalDateTime, zone: ZoneId): Shift? = now?.let { n -> val to = maxOf(at.truncatedTo(ChronoUnit.MINUTES), n.from); Shift(n.from, to, n.breaks + (n.breakFrom?.let { gap(it, to, zone) } ?: 0), rate, "", overAfter, overTimes, extra) }
-    private fun gap(a: LocalDateTime, b: LocalDateTime, zone: ZoneId) = Duration.between(a.atZone(zone), b.atZone(zone)).toMinutes().toInt().coerceAtLeast(0)
+    fun soFar(at: LocalDateTime, zone: ZoneId): Shift? = now?.let { n -> val from = n.from.truncatedTo(ChronoUnit.MINUTES); val to = maxOf(at.truncatedTo(ChronoUnit.MINUTES), from); Shift(from, to, n.breaks + (n.breakSeconds + (n.breakFrom?.let { gap(it, at, zone) } ?: 0) + 30) / 60, rate, "", overAfter, overTimes, extra) }
+    /** Working time so far to the second, for the clock on the page. It stands still during a break. */
+    fun seconds(at: LocalDateTime, zone: ZoneId): Int = now?.let { n -> (gap(n.from, n.breakFrom ?: at, zone) - n.breaks * 60 - n.breakSeconds).coerceAtLeast(0) } ?: 0
+    private fun gap(a: LocalDateTime, b: LocalDateTime, zone: ZoneId) = Duration.between(a.atZone(zone), b.atZone(zone)).seconds.toInt().coerceAtLeast(0)
 
     fun csv(zone: ZoneId): String = "Date,From,To,Unpaid break (min),Hours,Overtime hours,Overtime times,Rate,Allowances,Pay,Note\r\n" + shifts.joinToString("") { s ->
         listOf(s.from.toLocalDate().toString(), s.from.toLocalTime().toString(), s.to.toLocalTime().toString(), "${s.breaks}", "%.2f".format(java.util.Locale.ROOT, s.minutes(zone) / 60.0), "%.2f".format(java.util.Locale.ROOT, s.overtime(zone) / 60.0), if (s.overtime(zone) > 0) Quantity.show(s.overTimes) else "", Money.plain(s.rate), Money.plain(s.extra), Money.plain(s.pay(zone)), s.note).joinToString(",", transform = Inventory::cell) + "\r\n"

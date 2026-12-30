@@ -17,6 +17,8 @@ import java.time.LocalTime
 
 enum class Repeat { NONE, DAILY, WEEKLY, MONTHLY, YEARLY }
 enum class Priority { LOW, NORMAL, HIGH }
+/** One line of a to-do's checklist. */
+data class TaskStep(val text: String, val done: Boolean = false)
 
 data class Task(
     val id: String,
@@ -33,6 +35,9 @@ data class Task(
     /** When a repeating to-do was last ticked. It moves to its next date instead of staying done. */
     val lastDone: Instant? = null,
     val links: List<String> = emptyList(),
+    val steps: List<TaskStep> = emptyList(),
+    /** When it was given to someone, and when it was finished. Both are the owner's to set; ticking it fills in the second. */
+    val allocated: LocalDate? = null, val completed: LocalDate? = null,
     val created: Instant,
     val updated: Instant,
     val revision: Int = 1,
@@ -49,10 +54,14 @@ data class Task(
             anchor = when { r == Repeat.NONE -> null; due == this.due && r == this.repeat -> anchor ?: due; else -> due })
     }
 
+    /** A completed date ticks it off too. One that repeats is only finished by its tick, which moves it to the next date. */
+    fun finishedOn(day: LocalDate?, now: Instant) = copy(completed = day, doneAt = if (day != null && repeat == Repeat.NONE) doneAt ?: now else doneAt)
+
     fun ticked(now: Instant, today: LocalDate): Task {
-        if (done) return copy(doneAt = null)
-        if (repeat == Repeat.NONE || due == null) return copy(doneAt = now)
-        return copy(due = nextDate(anchor ?: due, repeat, maxOf(due, today)), lastDone = now)
+        if (done) return copy(doneAt = null, completed = null)
+        if (repeat == Repeat.NONE || due == null) return copy(doneAt = now, completed = completed ?: today)
+        // The next time round starts with nothing ticked.
+        return copy(due = nextDate(anchor ?: due, repeat, maxOf(due, today)), lastDone = now, steps = steps.map { it.copy(done = false) })
     }
 }
 
@@ -87,6 +96,9 @@ object TaskFormat {
         if (t.repeat != Repeat.NONE) put("repeat", t.repeat.name.lowercase())
         put("anchor", t.anchor?.toString()); put("priority", t.priority.name.lowercase())
         put("done", t.doneAt?.toString()); put("lastDone", t.lastDone?.toString())
+        put("allocated", t.allocated?.toString()); put("completed", t.completed?.toString())
+        val steps = t.steps.filter { it.text.isNotBlank() }
+        if (steps.isNotEmpty()) m["steps"] = JsonArray(steps.map { JsonObject(mapOf("text" to JsonPrimitive(it.text), "done" to JsonPrimitive(it.done))) })
         if (t.links.isNotEmpty()) m["links"] = JsonArray(t.links.map(::JsonPrimitive))
         put("created", t.created.toString()); put("updated", t.updated.toString()); m["revision"] = JsonPrimitive(t.revision)
         put("trashed", t.trashedAt?.toString())
@@ -107,6 +119,8 @@ object TaskFormat {
             repeat = s("repeat")?.let { Repeat.valueOf(it.uppercase()) } ?: Repeat.NONE, anchor = s("anchor")?.let(LocalDate::parse),
             priority = s("priority")?.let { Priority.valueOf(it.uppercase()) } ?: Priority.NORMAL,
             doneAt = s("done")?.let(Instant::parse), lastDone = s("lastDone")?.let(Instant::parse),
+            allocated = s("allocated")?.let(LocalDate::parse), completed = s("completed")?.let(LocalDate::parse),
+            steps = o["steps"].also { used += "steps" }?.jsonArray?.map { it.jsonObject }?.map { TaskStep(it.getValue("text").jsonPrimitive.content, it["done"]?.jsonPrimitive?.contentOrNull == "true") }.orEmpty(),
             links = o["links"].also { used += "links" }?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty(),
             created = created, updated = s("updated")?.let(Instant::parse) ?: created,
             revision = o["revision"].also { used += "revision" }?.jsonPrimitive?.intOrNull ?: 1,

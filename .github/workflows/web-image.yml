@@ -1,0 +1,29 @@
+name: EverKit Web image
+
+# A new version number in web/package.json publishes the image with that number.
+on:
+  push:
+    branches: [main]
+    paths: [web/package.json, .github/workflows/web-image.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test
+        run: docker run --rm -v "$PWD/web:/w" -w /w node:22-alpine sh -c 'npm ci --ignore-scripts && npm test'
+      - name: Build for PCs and 64-bit ARM, and publish
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image=ghcr.io/gillyx749/everkit-web
+          version=$(node -p 'require("./web/package.json").version')
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          docker buildx build web --platform linux/amd64,linux/arm64 --push -t "$image:$version" -t "$image:latest"

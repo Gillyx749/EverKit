@@ -16,8 +16,8 @@ android {
         applicationId = "app.everkit"
         minSdk = 29 // Android 10, which the file engines need
         targetSdk = 36
-        versionCode = 22
-        versionName = "1.0.0-beta1"
+        versionCode = 24
+        versionName = "1.0.0-beta3"
         ndk { abiFilters += "arm64-v8a" } // every phone sold for years, and the engines are large
     }
     signingConfigs {

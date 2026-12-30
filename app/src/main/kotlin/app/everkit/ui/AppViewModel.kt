@@ -50,6 +50,7 @@ import app.everkit.core.Task
 import app.everkit.core.TaskFile
 import app.everkit.core.Vault
 import app.everkit.data.HomePart
+import app.everkit.data.ProjectPdf
 import app.everkit.data.VaultState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -84,7 +85,7 @@ import java.time.Instant
 enum class Screen(val title: String) {
     Home("Home"), Notes("Notes"), Tasks("To-dos"), Vault("Vault"), Editor("Note"), TaskEditor("To-do"), Trash("Trash"), History("Earlier versions"), LinkPicker("Choose where it goes"), Projects("Projects"), Equipment("Equipment"), Inventory("Inventory"), Network("Network notebook"),
     RecordEditor("Details"), PlacePicker("Choose"), CountSheets("Count sheets"), Help("Help"),
-    Private("Private notes"), PrivateEditor("Private note"), Backup("Back up and restore"), Sections("Sections"), Feedback("App feedback"), Add("Add something new"), Capture("Add something new"), Inbox("Inbox"), HomeEditor("Home page"), Files("Attached files"),
+    Private("Private notes"), PrivateEditor("Private note"), Backup("Back up and restore"), Server("Your server"), ServerProject("On the server"), Sections("Sections"), Feedback("App feedback"), Add("Add something new"), Capture("Add something new"), Inbox("Inbox"), HomeEditor("Home page"), Files("Attached files"),
     Library("Knowledge"), Article("Article"), Guide("Troubleshooting"), Reader("Reading"),
     Tools("Tools"), Tool("Tool"), More("More"), MenuEditor("Bottom menu"), FileMatch("Use a file"), FileJobs("File jobs"), Engines("File tool settings"), Budget("Budget"), Report("Home contents report"), BringIn("Bring in from ContentsHQ")
 }
@@ -157,7 +158,9 @@ class TaskDraft(base: TaskFile?, links: List<String> = emptyList()) : Draft {
         set(v) { task = task.copy(links = v) }
     override val id get() = base?.task?.id
     override val content get() = task.copy(id = "", updated = Instant.EPOCH, created = Instant.EPOCH, revision = 0)
-    fun changed() = base?.let { it.task != task } ?: (task.title.isNotBlank() || task.details.isNotBlank() || task.links != startLinks)
+    /** A step that is still empty is only a place to type. */
+    fun tidy(t: Task = task) = t.copy(steps = t.steps.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() })
+    fun changed() = base?.let { it.task != tidy() } ?: (task.title.isNotBlank() || task.details.isNotBlank() || task.links != startLinks || tidy().steps.isNotEmpty())
 }
 
 /** A backup or restore in progress. [total] is 0 when it is not known. */
@@ -332,7 +335,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // Backup and restore
     fun loadSizes() = run { sizes = null; sizes = repo.backupSizes() }
-    private fun runLong(stopped: String = "Stopped. Nothing was changed.", block: suspend (show: (String, Long, Long) -> Unit) -> Unit) {
+    internal val desk = ServerDesk(this, repo, app)
+    /** Everything typed so far is in the vault when this returns. */
+    internal suspend fun settled() { saveDraft(); lastSave?.join() }
+    /** After a sync, pages underneath show what is in the vault now, and pages of things that left it are closed. Something being typed is kept. */
+    internal fun freshen() {
+        for (i in stack.indices.reversed()) {
+            val d = stack[i].draft ?: continue; if (d.id == null || d is PrivateDraft) continue
+            val dirty = when (d) { is NoteDraft -> d.changed(); is TaskDraft -> d.changed(); is RecordDraft -> d.changed(); is PrivateDraft -> true }
+            if (dirty) continue
+            val r = reload(d); val gone = when (val n = r?.draft) { null -> true; is NoteDraft -> n.base?.inTrash == true; is TaskDraft -> n.task.trashedAt != null; is RecordDraft -> n.record.trashedAt != null; else -> false }
+            if (gone) stack.removeAt(i) else if (stack[i].screen == r!!.screen) stack[i] = r
+        }
+    }
+    internal fun runLong(stopped: String = "Stopped. Nothing was changed.", block: suspend (show: (String, Long, Long) -> Unit) -> Unit) {
         if (long != null) return
         lateinit var job: Job
         // Not tied to the screen, so that turning the phone or going back does not stop it.
@@ -341,7 +357,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 block { label, total, done ->
                     // Called for every block of data, so only pass on what would look different.
                     val old = long
-                    if (old == null || old.label != label || done - old.done >= maxOf(total / 200, 1_000_000)) long = LongJob(label, total, done, job)
+                    if (old == null || old.label != label || done < old.done || done - old.done >= if (total < 100_000) 1 else maxOf(total / 200, 1_000_000)) long = LongJob(label, total, done, job)
                 }
             } catch (e: CancellationException) { message = stopped } catch (e: Exception) {
                 message = e.message ?: "Something went wrong. Nothing was changed."
@@ -656,10 +672,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun saveTask(d: TaskDraft, auto: Boolean): Boolean {
         val sent = d.task
         val title = sent.title.ifBlank { sent.details.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(60) ?: "Untitled" }
-        val (file, conflict) = repo.saveTask(d.base, sent.copy(title = title))
+        val (file, conflict) = repo.saveTask(d.base, d.tidy(sent).copy(title = title))
         d.base = file
         // Keep anything typed while the save was running.
-        d.task = if (d.task == sent) file.task.copy(title = if (auto) sent.title else title) else d.task.copy(id = file.task.id, created = file.task.created, updated = file.task.updated, revision = file.task.revision)
+        d.task = if (d.task == sent) file.task.copy(title = if (auto) sent.title else title, steps = if (auto) sent.steps else file.task.steps) else d.task.copy(id = file.task.id, created = file.task.created, updated = file.task.updated, revision = file.task.revision)
         return conflict
     }
 
@@ -744,6 +760,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ReportPdf(r) { path, px -> runBlocking { thumbnail(path, px) } }.render(f); f
         }
         message = "Saved in your vault as " + repo.export("${event.name} ${java.time.LocalDate.now()}", "pdf", withContext(Dispatchers.IO) { f.readBytes() }); readPdf(f, event.name)
+    }
+    fun projectPdf(id: String, options: ProjectPdf.Options) = run("Making the PDF") {
+        settled(); val s = open() ?: return@run; val p = s.byId[id] ?: return@run
+        val f = withContext(Dispatchers.IO) { cachePdf(p.title).also { f -> ProjectPdf(ProjectPdf.of(s, p), options) { path, px -> runBlocking { thumbnail(path, px) } }.render(f) } }
+        message = "Saved in your vault as " + repo.export("${p.title} ${java.time.LocalDate.now()}", "pdf", withContext(Dispatchers.IO) { f.readBytes() }); readPdf(f, p.title)
     }
     fun bringIn(from: Uri, password: String) = run("Reading the backup") {
         val stage = File(getApplication<Application>().cacheDir, "contents")

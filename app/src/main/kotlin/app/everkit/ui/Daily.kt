@@ -61,6 +61,7 @@ import java.util.UUID
 private val dayText = DateTimeFormatter.ofPattern("EEE d MMM")
 private val fullDay = DateTimeFormatter.ofPattern("EEE d MMM yyyy")
 private fun clock(t: LocalTime) = t.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+internal fun hms(s: Int) = "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60)
 private fun hm(minutes: Int) = "${minutes / 60} h ${"%02d".format(minutes % 60)} min"
 private val number = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 private val WEEK = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -254,14 +255,14 @@ internal fun WorkPage(m: AppViewModel, s: VaultState.Open) {
     val w = s.lists[ListFile.WORK]
     val zone = ZoneId.systemDefault()
     var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(w) { while (true) { now = LocalDateTime.now(); delay(5000) } }
+    LaunchedEffect(w) { while (true) { now = LocalDateTime.now(); delay(if (w.now == null) 5000 else 1000L - System.currentTimeMillis() % 1000) } }
     val today = now.toLocalDate()
     fun change(f: (Work) -> Work) = m.change(ListFile.WORK, f)
     val on = w.now
     val live = w.soFar(now, zone)
     if (on != null && live != null) {
         Quiet(if (on.breakFrom != null) "On a break since ${clock(on.breakFrom!!.toLocalTime())}" else "Clocked on since ${clock(on.from.toLocalTime())}" + if (on.from.toLocalDate() != today) " on ${on.from.format(dayText)}" else "")
-        Big(hm(live.minutes(zone)) + if (w.rate > 0) ", ${Money.show(live.pay(zone))}" else "")
+        Big(hms(w.seconds(now, zone)) + if (w.rate > 0) ", ${Money.show(live.pay(zone))}" else "")
         if (live.breaks > 0) Quiet("${hm(live.breaks)} of unpaid breaks taken off")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({ change { it.off(LocalDateTime.now(), zone) } }) { Text("Clock off") }

@@ -75,6 +75,7 @@ fun Projects(m: AppViewModel, s: VaultState.Open, modifier: Modifier) {
     val all = s.of(Kind.PROJECT)
     val status = Kind.PROJECT.fields.first { it.key == "status" }.choices
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+        item { ServerRow(m) }
         if (all.isEmpty()) item { Quiet("No projects yet. A name is enough to start one.", Modifier.padding(16.dp)) }
         for (key in listOf("active", "idea", "hold", null, "done", "archived")) {
             val list = all.filter { val v = it.record.fields["status"]; if (key == null) v !in status else v == key }.sortedByDescending { it.record.updated }
@@ -193,6 +194,7 @@ fun RecordEditor(m: AppViewModel, s: VaultState.Open, modifier: Modifier) {
             else Quiet("For an insurance claim, still to fix: ${gaps.joinToString("; ") { it.replaceFirstChar(Char::lowercase) }}.")
         }
         Links(m, s, d)
+        if (r.kind == Kind.PROJECT && d.id != null) { ServerPart(m, d); PdfPart(m, d) }
         if (r.kind == Kind.ITEM && d.id != null) TextButton({ d.record = d.record.copy(kind = Kind.EQUIPMENT); m.message = "Moved to Equipment. Its details came with it." }) { Text("Make this equipment, with a service log") }
         Quiet("Saved when you leave this screen.", Modifier.padding(bottom = 24.dp))
     }
@@ -313,4 +315,21 @@ fun PlacePicker(m: AppViewModel, s: VaultState.Open, modifier: Modifier) {
             }
         }
     }
+}
+
+/** The project as a file to print or send. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PdfPart(m: AppViewModel, d: RecordDraft) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var photos by rememberSaveable { mutableStateOf(true) }; var notes by rememberSaveable { mutableStateOf(true) }; var costs by rememberSaveable { mutableStateOf(true) }
+    Section("Export")
+    if (!asking) return OutlinedButton({ asking = true }) { Text("Export as PDF") }
+    Quiet("What should be in it?")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(photos, { photos = !photos }, { Text("Photos") }); FilterChip(notes, { notes = !notes }, { Text("Linked notes") }); FilterChip(costs, { costs = !costs }, { Text("Costs") }) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button({ m.projectPdf(d.id!!, app.everkit.data.ProjectPdf.Options(photos, notes, costs)) }, enabled = m.busy == null) { Text("Make the PDF") }
+        TextButton({ asking = false }) { Text("Cancel") }
+    }
+    m.busy?.let { LinearProgressIndicator(Modifier.fillMaxWidth()); Quiet(it) }
 }

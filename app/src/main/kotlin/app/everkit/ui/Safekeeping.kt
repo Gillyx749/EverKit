@@ -124,6 +124,12 @@ fun BackupScreen(m: AppViewModel, modifier: Modifier) {
             Quiet("Nobody can open the backup without this passphrase, and it cannot be recovered. Keep it somewhere safe.")
         } else Quiet("Anyone who gets this file can read it. Private notes in it stay encrypted.")
         Button({ save.launch("EverKit backup ${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HHmm"))}" + if (sealed) ".everkit" else ".zip") }, enabled = sizes != null && (!sealed || passphrase != null)) { Text("Choose where to save it") }
+        if (m.desk.server == null) TextButton({ m.push(Screen.Server) }) { Text("Connect your server to send backups there") }
+        else {
+            OutlinedButton({ m.desk.sendBackup(out, passphrase!!) }, enabled = sizes != null && sealed && passphrase != null) { Text("Send it to your server") }
+            if (!sealed) Quiet("Backups only go to the server with a passphrase.")
+            m.desk.said?.let { Text(it) }
+        }
         Quiet("Keep it on a computer or another device. A backup on this phone is lost with the phone.")
         HorizontalDivider()
         RestoreSection(m)

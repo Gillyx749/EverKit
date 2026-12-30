@@ -45,6 +45,11 @@ import app.everkit.core.Knowledge
 import app.everkit.core.Priority
 import app.everkit.core.Repeat
 import app.everkit.core.TaskFile
+import app.everkit.core.TaskStep
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
 import app.everkit.data.Reminders
 import app.everkit.data.VaultState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -152,7 +157,7 @@ internal fun Attachments(m: AppViewModel, d: HasFiles) {
 internal fun hasCamera(c: Context) = c.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 internal fun cameraUri(c: Context, f: File): Uri = FileProvider.getUriForFile(c, "app.everkit.camera", f)
 
-private fun show(c: Context, uri: Uri, path: String, m: AppViewModel) {
+internal fun show(c: Context, uri: Uri, path: String, m: AppViewModel) {
     val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(path.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
     try {
         c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
@@ -234,6 +239,7 @@ fun TaskRow(f: TaskFile, m: AppViewModel) {
         supportingContent = {
             val parts = listOfNotNull(
                 if (t.done) "Done ${day(t.doneAt!!)}" else t.due?.let { date(it).start() + (t.remind?.let { r -> ", ${time(r)}" } ?: "") },
+                t.steps.takeIf { it.isNotEmpty() }?.let { l -> "${l.count { it.done }} of ${count(l.size, "step")}" },
                 t.repeat.takeIf { it != Repeat.NONE }?.label, "High priority".takeIf { t.priority == Priority.HIGH }, "Low priority".takeIf { t.priority == Priority.LOW })
             if (parts.isNotEmpty()) Text(parts.joinToString(" · "), color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         },
@@ -260,6 +266,26 @@ fun Tasks(m: AppViewModel, s: VaultState.Open, modifier: Modifier) {
     }
 }
 
+/** The checklist inside a to-do. Pasting several lines makes a step of each. */
+@Composable
+private fun Steps(d: TaskDraft) {
+    val steps = d.task.steps; var ask by remember(d) { mutableIntStateOf(-1) }
+    fun set(l: List<TaskStep>) { d.task = d.task.copy(steps = l) }
+    Text("Checklist" + if (steps.isEmpty()) "" else ", ${steps.count { it.done }} of ${steps.size}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    steps.forEachIndexed { i, x ->
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(ask) { if (ask == i) { focus.requestFocus(); ask = -1 } }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(x.done, { on -> set(steps.mapIndexed { n, y -> if (n == i) y.copy(done = on) else y }) }, Modifier.semantics { contentDescription = "Step ${i + 1} done" })
+            OutlinedTextField(x.text, { t -> val lines = t.split('\n'); set(steps.flatMapIndexed { n, y -> if (n != i) listOf(y) else listOf(y.copy(text = lines[0])) + lines.drop(1).filter { it.isNotBlank() }.map { TaskStep(it.trim()) } }) },
+                Modifier.weight(1f).focusRequester(focus), placeholder = { Text("Step ${i + 1}") }, textStyle = LocalTextStyle.current.copy(textDecoration = if (x.done) TextDecoration.LineThrough else null),
+                keyboardOptions = sentences.copy(imeAction = ImeAction.Next), keyboardActions = KeyboardActions { if (x.text.isNotBlank()) { set(steps.take(i + 1) + TaskStep("") + steps.drop(i + 1)); ask = i + 1 } })
+            IconButton({ set(steps.filterIndexed { n, _ -> n != i }) }) { Icon(Icons.Filled.Clear, "Remove step ${i + 1}") }
+        }
+    }
+    OutlinedButton({ set(steps + TaskStep("")); ask = steps.size }) { Text("Add a step") }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TaskEditor(m: AppViewModel, s: VaultState.Open, modifier: Modifier) {
@@ -267,10 +293,14 @@ fun TaskEditor(m: AppViewModel, s: VaultState.Open, modifier: Modifier) {
     val t = d.task
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
+    var pickAllocated by remember { mutableStateOf(false) }; var pickCompleted by remember { mutableStateOf(false) }
+    if (pickAllocated) DateDialog(t.allocated, { pickAllocated = false }) { d.task = d.task.copy(allocated = it) }
+    if (pickCompleted) DateDialog(t.completed, { pickCompleted = false }) { d.task = d.task.finishedOn(it, java.time.Instant.now()) }
     Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(t.title, { d.task = d.task.copy(title = it.replace('\n', ' ')) }, Modifier.fillMaxWidth(), label = { Text("What needs doing") }, keyboardOptions = sentences)
         OutlinedTextField(t.details, { d.task = d.task.copy(details = it) }, Modifier.fillMaxWidth().heightIn(min = 96.dp), label = { Text("Details") }, keyboardOptions = sentences)
-        Choice("Date", t.due?.let { date(it).start() } ?: "None", { pickDate = true }, "Remove date".takeIf { t.due != null }) { d.task = d.task.withSchedule(null, null, Repeat.NONE) }
+        Steps(d)
+        Choice("Due date", t.due?.let { date(it).start() } ?: "None", { pickDate = true }, "Remove date".takeIf { t.due != null }) { d.task = d.task.withSchedule(null, null, Repeat.NONE) }
         if (t.due != null) {
             Choice("Reminder", t.remind?.let(::time) ?: "None", { pickTime = true }, "Remove reminder".takeIf { t.remind != null }) { d.task = d.task.withSchedule(t.due, null, t.repeat) }
             if (t.remind != null) ReminderAccess()
@@ -278,6 +308,8 @@ fun TaskEditor(m: AppViewModel, s: VaultState.Open, modifier: Modifier) {
             Text("Repeat")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Repeat.entries.forEach { r -> FilterChip(t.repeat == r, { d.task = d.task.withSchedule(t.due, t.remind, r) }, { Text(r.label) }) } }
         }
+        Choice("Allocated", t.allocated?.let { date(it).start() } ?: "None", { pickAllocated = true }, "Remove allocated date".takeIf { t.allocated != null }) { d.task = d.task.copy(allocated = null) }
+        if (t.repeat == Repeat.NONE || t.completed != null) Choice("Completed", t.completed?.let { date(it).start() } ?: "None", { pickCompleted = true }, "Remove completed date".takeIf { t.completed != null }) { d.task = d.task.copy(completed = null) }
         Text("Priority")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Priority.entries.forEach { p -> FilterChip(t.priority == p, { d.task = d.task.copy(priority = p) }, { Text(p.label) }) } }
         Links(m, s, d)

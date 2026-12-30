@@ -138,6 +138,8 @@ class VaultRepository(private val context: Context, private val storageFor: (Uri
         keepExtras()
         val st = sub(uri, subfolder)
         val (v, recovery) = Vault.open(st)
+        // An archived project whose removal was cut short. Every file was already found whole on the server.
+        runCatching { app.everkit.core.SyncRun.finishAll(v) }
         val check = v.verifyCopy()
         val known = runCatching { index.load(v.manifest.id) }.getOrDefault(emptyList()).associateBy { it.path }
         val knownTasks = runCatching { index.loadTasks(v.manifest.id) }.getOrDefault(emptyList()).associateBy { it.path }
@@ -472,6 +474,38 @@ class VaultRepository(private val context: Context, private val storageFor: (Uri
         }
     }
 
+    // ---- the owner's server ----
+
+    /** The vault as the sync sees it. Only for a thread that may wait. It fails if another vault is opened meanwhile. */
+    fun synced(): app.everkit.core.SyncVault = object : app.everkit.core.SyncVault {
+        private val mine = current().id
+        private fun <T> held(block: (Vault) -> T): T = runBlocking { lock.withLock { val v = open(); if (v.manifest.id != mine) throw IOException("Another vault is open now. Nothing more was synced."); block(v) } }
+        override fun scan() = held { fast(it) }
+        override fun <T> alone(block: (Vault) -> T): T = held(block)
+        override val space get() = context.cacheDir.usableSpace
+        override fun temp(name: String) = File(context.cacheDir, "sync").apply { mkdirs() }.let { File(it, name) }
+    }
+    suspend fun book(server: String): app.everkit.core.SyncBook = work { open().list(app.everkit.core.SyncBook.file(server)) }
+    suspend fun changeBook(server: String, edit: (app.everkit.core.SyncBook) -> app.everkit.core.SyncBook) = work { open().change(app.everkit.core.SyncBook.file(server), edit) }
+    suspend fun afterSync() = work { if (vault != null) { rescan(false); _state.value = current().copy(copyCheck = null) } }
+    /**
+     * Makes a backup for [send], which is given its content. With enough room it is made and checked here first, so the vault is not held
+     * while it travels. Without, it goes out as it is made.
+     */
+    fun backupTo(leaveOut: Set<Part>, passphrase: CharArray, about: Long, making: (Long) -> Unit, checking: (Long) -> Unit, send: (size: Long, write: (java.io.OutputStream) -> Unit) -> Long): Long {
+        val f = File(context.cacheDir, "to-server.everkit")
+        try {
+            f.delete()
+            val sent = if (context.cacheDir.usableSpace > about + about / 10 + 500_000_000) {
+                f.outputStream().buffered().use { o -> runBlocking { lock.withLock { open().backup(o, leaveOut, passphrase, making) } } }
+                Backup.check(f.inputStream().buffered(), passphrase, checking)
+                send(f.length()) { o -> f.inputStream().use { it.copyTo(o, 65536) } }
+            } else send(about) { o -> runBlocking { lock.withLock { open().backup(o, leaveOut, passphrase, making) } } }
+            runBlocking { runCatching { work { val now = Instant.now(); open().putSetting(BACKED_UP, now.toString()); _state.value = current().copy(lastBackup = now, copyCheck = null) } } }
+            return sent
+        } finally { f.delete() }
+    }
+
     suspend fun isSealed(backup: Uri) = withContext(Dispatchers.IO) { Backup.isSealed(input(backup)) }
     fun sizeOf(file: Uri): Long = runCatching {
         context.contentResolver.query(file, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
@@ -499,6 +533,11 @@ class VaultRepository(private val context: Context, private val storageFor: (Uri
     suspend fun prepareForCopy(): Verification = work { open().prepareForCopy().also { _state.value = current().copy(copyCheck = it) } }
     suspend fun refresh(everything: Boolean) = work { if (vault != null) rescan(everything) }
 
+    /** Reads only the files that look different from what is on screen. */
+    private fun fast(v: Vault): app.everkit.core.Scan {
+        val s = current(); val notes = s.notes.associateBy { it.path }; val tasks = s.tasks.associateBy { it.path }; val records = s.records.associateBy { it.path }
+        return v.scan({ p, size, mod -> tasks[p]?.takeIf { mod != 0L && it.size == size && it.modified == mod } }, { p, size, mod -> records[p]?.takeIf { mod != 0L && it.size == size && it.modified == mod } }) { p, size, mod -> notes[p]?.takeIf { mod != 0L && it.size == size && it.modified == mod } }
+    }
     private fun rescan(everything: Boolean) {
         val s = current()
         val known = if (everything) emptyMap() else s.notes.associateBy { it.path }

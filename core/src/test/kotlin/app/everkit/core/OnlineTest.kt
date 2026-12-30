@@ -27,12 +27,12 @@ class OnlineTest {
     private fun says(work: () -> Unit) = assertThrows(InputError::class.java) { work() }.message!!
 
     /** The promise in the app is that nothing connects unless the owner starts it. */
-    @Test fun `only one file can open a connection, and only the network pages use it`() {
+    @Test fun `only two files can open a connection, and only a tap starts them`() {
         val roots = listOf(File("src/main"), File("../app/src/main")).onEach { assertTrue(it.isDirectory) }
         val code = roots.flatMap { it.walk() }.filter { it.extension == "kt" }; assertTrue(code.size > 50)
         val risky = Regex("Socket\\(|SocketAddress|URLConnection|openConnection|openStream|InetAddress|WebView|DownloadManager|java\\.net\\.(?!URI)|javax\\.net|android\\.net\\.http|okhttp|SocketChannel|SipManager|MediaPlayer\\(\\)\\.setDataSource\\(\"http")
-        assertEquals(listOf("Online.kt"), code.filter { risky.containsMatchIn(it.readText()) }.map { it.name })
-        assertEquals(setOf("Online.kt", "AppViewModel.kt", "Net.kt"), code.filter { Regex("\\bOnline\\.").containsMatchIn(it.readText()) || it.name == "Online.kt" }.map { it.name }.toSet())
+        assertEquals(setOf("Online.kt", "ServerLink.kt"), code.filter { risky.containsMatchIn(it.readText()) }.map { it.name }.toSet())
+        assertEquals(setOf("Online.kt", "ServerLink.kt", "AppViewModel.kt", "ServerDesk.kt", "Net.kt"), code.filter { Regex("\\bOnline\\.").containsMatchIn(it.readText()) || it.name == "Online.kt" }.map { it.name }.toSet())
         // The engines that came from FileForge: only the downloader connects, and it is started from a button.
         val forge = File("../forge").walk().filter { it.extension == "kt" && "/src/main/" in it.path }.toList(); assertTrue(forge.size > 15)
         assertEquals(listOf("YtDlp.kt"), forge.filter { risky.containsMatchIn(it.readText()) }.map { it.name })
@@ -44,6 +44,12 @@ class OnlineTest {
         assertEquals("only its own page turns sharing on", setOf("ServerService.java", "MediaActivity.java"), centre.filter { "ServerService.start(" in it.readText() || "ServerService.class" in it.readText() }.map { it.name }.toSet())
         val page = code.single { it.name == "Net.kt" }.readText()
         assertFalse("nothing may start by itself", Regex("LaunchedEffect|SideEffect|DisposableEffect").containsMatchIn(page))
+        // The owner's server: one class holds the connection, every method that connects goes through go(), and pages call those from buttons only.
+        assertEquals(setOf("ServerLink.kt", "ServerDesk.kt"), code.filter { Regex("\\bServerLink\\(").containsMatchIn(it.readText()) }.map { it.name }.toSet())
+        assertFalse(Regex("LaunchedEffect|SideEffect|DisposableEffect").containsMatchIn(code.single { it.name == "ServerPage.kt" }.readText()))
+        val calls = code.filter { it.name != "ServerDesk.kt" }.flatMap { f -> Regex("\\bdesk\\.(\\w+)").findAll(f.readText()).map { it.groupValues[1] } }.toSet()
+        assertEquals(setOf("server", "book", "said", "remember", "sendBackup", "answer", "forget", "dismiss"), calls)
+        assertFalse("reading what is remembered does not connect", "go(" in code.single { it.name == "ServerDesk.kt" }.readText().substringAfter("suspend fun remember()").substringBefore("\n"))
         assertEquals(listOf("Net.kt"), code.filter { Regex("\\bm\\.net\\(").containsMatchIn(it.readText()) }.map { it.name })
     }
     @Test fun `names, addresses and ports are read, and nonsense is refused`() {

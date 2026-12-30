@@ -473,6 +473,7 @@ fun More(m: AppViewModel, s: VaultState.Open, modifier: Modifier) = Column(modif
     })
     Spacer(Modifier.height(8.dp))
     PlaceRow("Back up or restore", "", R.drawable.i_backup, "Keep a locked copy somewhere safe") { m.push(Screen.Backup) }
+    PlaceRow("Your server", "", R.drawable.i_dns, "Send, sync and archive projects") { m.push(Screen.Server) }
     PlaceRow("Change the home page", "", R.drawable.i_space_dashboard, "What it shows, and in what order") { m.push(Screen.HomeEditor) }
     PlaceRow("Change the bottom menu", "", R.drawable.i_tab, "The three pages between Home and More") { m.push(Screen.MenuEditor) }
     PlaceRow("Choose sections", "", R.drawable.i_view_agenda, "Hide the parts you do not use") { m.push(Screen.Sections) }

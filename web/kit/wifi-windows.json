@@ -1,0 +1,100 @@
+{
+ "id": "wifi-windows",
+ "pack": "Networking",
+ "title": "Windows PC will not go online",
+ "about": "Find out why, one question at a time.",
+ "also": [
+  "wifi",
+  "internet",
+  "no connection",
+  "network"
+ ],
+ "revision": 1,
+ "start": "airplane",
+ "steps": {
+  "airplane": {
+   "text": "Is Wi-Fi on, airplane mode off, and your own network shown as connected?",
+   "why": "Click the network icon on the taskbar.",
+   "answers": {
+    "Yes, connected": "other",
+    "No, it will not connect": "forget",
+    "I had to switch something on": "fixed"
+   }
+  },
+  "other": {
+   "text": "Does another phone or computer get online through the same Wi-Fi?",
+   "why": "This tells you whether to look at the PC or at the router. Turn off mobile data on a phone before you test.",
+   "answers": {
+    "Yes": "commands",
+    "No": "router"
+   }
+  },
+  "forget": {
+   "text": "In Settings, open Network & internet, Wi-Fi, Manage known networks. Forget your network, then connect again with its password. Does it work now?",
+   "why": "You will need the Wi-Fi password. If you can see both a 2.4 GHz and a 5 GHz version of your network, try the other one too.",
+   "answers": {
+    "Yes": "fixed",
+    "No": "other2"
+   }
+  },
+  "other2": {
+   "text": "Can another device connect to the same Wi-Fi?",
+   "answers": {
+    "Yes": "commands",
+    "No": "router"
+   }
+  },
+  "router": {
+   "text": "Unplug the router and the modem. Wait at least 30 seconds. Plug in the modem, wait for its lights to settle, then plug in the router and wait a few minutes. Are you online?",
+   "why": "If one box does both jobs, restart just that one.",
+   "answers": {
+    "Yes": "fixed",
+    "No": "ping"
+   }
+  },
+  "ping": {
+   "text": "Open Command Prompt and run ipconfig. Note the Default gateway, then run ping followed by that address. Do you get replies?",
+   "why": "The default gateway is your router.",
+   "answers": {
+    "Yes, replies": "provider",
+    "No replies": "end-router"
+   }
+  },
+  "commands": {
+   "text": "Open Command Prompt as administrator and run these in order, then restart the PC:\n\nnetsh winsock reset\nnetsh int ip reset\nipconfig /release\nipconfig /renew\nipconfig /flushdns\n\nDoes it work now?",
+   "why": "They reset the network settings Windows keeps, and ask the router for a new address.",
+   "answers": {
+    "Yes": "fixed",
+    "No": "driver"
+   }
+  },
+  "driver": {
+   "text": "In Device Manager, under Network adapters, uninstall the Wi-Fi adapter and restart the PC. Windows should put it back. Does it work now?",
+   "why": "First save a copy of the driver from the PC maker's website, using another device, in case Windows does not reinstall it.",
+   "answers": {
+    "Yes": "fixed",
+    "No": "reset"
+   }
+  },
+  "reset": {
+   "text": "The last resort is Network reset, in Settings, Network & internet, Advanced network settings. It removes every saved network and may mean setting up VPN software again. If that does not help either, the Wi-Fi adapter may be faulty. A USB adapter or a network cable is a quick way to test that."
+  },
+  "provider": {
+   "text": "Your PC reaches the router, so the fault is probably the modem or your internet provider. Check whether they have an outage. If you can, connect the PC to the modem by cable to be sure."
+  },
+  "end-router": {
+   "text": "Your PC cannot reach the router, so look there first. Try a network cable between them. If other devices fail as well, the router itself is the likely cause."
+  },
+  "fixed": {
+   "text": "It is working again. Save what fixed it, in case it comes back."
+  }
+ },
+ "sources": [
+  {
+   "title": "Fix Wi-Fi connection issues in Windows",
+   "by": "Microsoft Support",
+   "url": "https://support.microsoft.com/kb/2779064",
+   "seen": "2026-12-28"
+  }
+ ]
+}

@@ -150,7 +150,7 @@ object Links {
         "Unable to download" in l && ("resolve" in l || "Errno" in l || "timed out" in l) -> "The website could not be reached. Check your connection."
         "Requested format is not available" in l -> "That quality is not available for this item. Choose \"Best quality\"."
         "ostprocessing" in l -> "The file was downloaded but could not be changed to the type you asked for. Choose MKV as the video container, or turn off artwork, and try again."
-        else -> "The download failed: ${l.removePrefix("ERROR: ").replace(Regex("/data/\\S*/"), "").take(260)}\nIf this site used to work, update yt-dlp in Engines." } }
+        else -> "The download failed: ${l.removePrefix("ERROR: ").replace(Regex("/data/\\S*/"), "").take(260)}\nIf this site used to work, tap Update to newest on the Download media page." } }
 }
 
 object DownloadModule {

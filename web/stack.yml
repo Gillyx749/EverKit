@@ -1,0 +1,15 @@
+services:
+  everkit:
+    image: ghcr.io/gillyx749/everkit-web:1.1.1
+    container_name: everkit
+    restart: unless-stopped
+    ports:
+      - "8085:8080"           # change 8085 if something else already uses it
+    environment:
+      TZ: Etc/UTC             # your time zone, such as Australia/Sydney
+    volumes:
+      - everkit-data:/data    # or a folder on the server, such as /opt/everkit:/data
+
+volumes:
+  everkit-data:
+    name: everkit-data

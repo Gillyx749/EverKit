@@ -19,6 +19,7 @@
 | `Trash/*.md` | Deleted notes, with `trashed` and `trashedFrom` in the header. |
 | `AppData/Revisions/<note id>/<number>.md` | The last 20 earlier versions of a note. |
 | `AppData/Configuration/settings.json` | Preferences: `theme`, `sections.off`, `favourites` (item IDs), `home.parts` (order of the home page), `menu`, `clocks`, `days` (a JSON list of `name`, `date`, `yearly`), `backup.last`. Snippets are ordinary notes in `Notes/Snippets`, and journal pages in `Notes/Journal`, titled by date. Labels hold `everkit://item/` and the item ID. |
+| `AppData/Sync/<server vault id>.json` | What was last the same on this phone and on the owner's server: the projects sent, what each item looked like on both sides, which file has which name there, and which projects are archived. Never the access key, which stays in the app. Without this file nothing is lost, but the next sync asks more questions. |
 | `AppData/Journal/*.pending.json` | Changes in progress. Normally empty. |
 | `AppData/Recovered/` | Unexpected content found while finishing an interrupted save. |
 | `AppData/checkpoint.json` | Size and SHA-256 of each file. Made by "Prepare vault for copy" and removed by the next change. Files over 16 MB record size only. |
@@ -28,7 +29,7 @@ UTF-8 Markdown with a YAML header: `everkit: note/1`, `id` (UUID), `title`, `cre
 Files added by hand need no header. EverKit does not alter them until they are edited in the app.
 
 ## To-dos
-JSON with `format: everkit-task/1`, `id`, `title`, `details`, `due` (date), `remind` (clock time on that date), `repeat`, `anchor` (first date of a repeat), `priority`, `done`, `lastDone`, `links`, `created`, `updated`, `revision`. Unknown fields are kept.
+JSON with `format: everkit-task/1`, `id`, `title`, `details`, `steps` (a list of `text` and `done`), `allocated` and `completed` (dates), `due` (date), `remind` (clock time on that date), `repeat`, `anchor` (first date of a repeat), `priority`, `done`, `lastDone`, `links`, `created`, `updated`, `revision`. Unknown fields are kept.
 Which reminders have already been shown is kept on the phone, not in the vault. A copied vault does not repeat old ones.
 
 ## Projects, equipment, items and locations

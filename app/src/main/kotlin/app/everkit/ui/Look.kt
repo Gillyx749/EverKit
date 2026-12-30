@@ -16,6 +16,9 @@ internal class Look(c: Context) {
     val recent get() = uses.map { it.first }
     /** Most opened first. A tie goes to the one used last. */
     val most get() = uses.sortedByDescending { it.second }.map { it.first }
+    private var last = -1
+    /** Any but the one shown last. */
+    fun saying(): String { val all = app.everkit.core.Sayings.all; last = (all.indices - last).random(); return all[last] }
     fun isOpen(name: String) = name in open
     fun toggle(name: String) = set(listOf(name), name !in open)
     fun set(names: List<String>, on: Boolean) { open = if (on) open + names else open - names.toSet(); kept.edit().putStringSet("open", open).apply() }
